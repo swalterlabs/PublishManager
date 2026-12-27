@@ -26,7 +26,7 @@ applyTo: "**/*.csproj,**/Directory.Build.props,**/Directory.Build.targets,**/Dir
 
 ## Publishing configuration
 
-`scripts/publish.json` configures `PublishManager.Avalonia` for `win-x64` and `win-arm64`, targeting `net11.0` as a framework-dependent application and enabling the AppLauncher step. `scripts/publish.ps1` cleans, restores, builds, then publishes to `C:\Apps`. It deletes each configured runtime output directory before republishing. Do not run it without user confirmation; see the `publish-app` skill for details.
+`scripts/publish.json` configures `PublishManager.Avalonia` for `win-x64` and `win-arm64`, targeting `net11.0` as a framework-dependent application and enabling the AppLauncher step. `scripts/publish.ps1` cleans, restores, builds, stages each runtime publish, then replaces the corresponding output under `C:\Apps` only after that runtime succeeds. Do not run it without user confirmation; use `scripts/self-update.ps1` through the UI's **Update app** action when updating the running application.
 
 ## Validation
 

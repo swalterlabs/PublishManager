@@ -17,6 +17,7 @@ applyTo: "**/PublishManager.Core/Services/*.cs,**/PublishManager.Core/Models/Pub
 - Standard run logs use `publish_*.log`; error-only output uses `publish_errors_*.log`.
 - `PublishRunHistoryReader` reads the standard logs, ignores error-only logs, matches normalized project paths, and supports current English and legacy German log messages.
 - The execution time shown in history is the timestamp of the project's start record.
+- `scripts/self-update.ps1` writes compatible start/result entries to `_publish`, waits for the current process to exit, then invokes `scripts/publish.ps1` and restarts the configured runtime executable.
 
 If changing a log message, filename, path convention, or result status, update the reader and focused tests in the same change. Do not silently ignore unreadable files or parsing failures; preserve established error reporting.
 

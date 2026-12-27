@@ -37,7 +37,7 @@ Project discovery searches below the selected repository root for `publish.ps1` 
 
 Preserve the current log format and compatibility with older English and German records unless the history reader and its tests are updated together.
 
-The configured app-publish script writes to `C:\Apps` and removes existing per-runtime output directories before publishing. Treat running it as a destructive operation: explain the affected output locations and obtain confirmation before execution. See `.github/skills/publish-app/SKILL.md` for its preconditions and verification steps.
+The configured app-publish script writes to `C:\Apps`, stages each runtime build, and replaces its existing output only after the staged publish succeeds. Treat running it as an operation that replaces installed files: explain the affected output locations and obtain confirmation before execution. The UI's **Update app** action uses `scripts/self-update.ps1` to wait for the app to exit before publishing and restarting it. See `.github/skills/publish-app/SKILL.md` for details.
 
 ## Source of truth
 

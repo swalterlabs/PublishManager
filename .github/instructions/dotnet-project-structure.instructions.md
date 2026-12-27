@@ -15,6 +15,7 @@ global.json
 scripts/
   publish.ps1
   publish.json
+  self-update.ps1
 src/
   PublishManager.Core/
   PublishManager.Avalonia/
@@ -34,7 +35,7 @@ Keep product code under `src/` and tests under `tests/`. The Avalonia applicatio
 
 ## Scripts and generated output
 
-Keep operational scripts under `scripts/` and their configuration beside them. The publish script uses `scripts/publish.json` and targets `C:\Apps`; it deletes configured runtime output directories before republishing. Do not add or run scripts that overwrite output locations without documenting the exact effects and getting user confirmation.
+Keep operational scripts under `scripts/` and their configuration beside them. The publish script uses `scripts/publish.json` and stages builds before replacing the configured runtime outputs under `C:\Apps`. `self-update.ps1` waits for the UI process to exit before invoking the publish script. Do not add or run scripts that overwrite output locations without documenting the exact effects and getting user confirmation.
 
 Do not create conventional folders such as `build/`, `docs/`, or `deployments/` unless the repository needs them. Keep generated build and test output out of source control.
 
