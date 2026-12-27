@@ -74,5 +74,5 @@ public sealed class PublishProject : INotifyPropertyChanged
     }
 
     private void OnPropertyChanged(string? propertyName) =>
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        PropertyChanged?.Invoke(this, new(propertyName));
 }

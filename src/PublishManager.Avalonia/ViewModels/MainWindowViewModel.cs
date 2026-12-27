@@ -14,7 +14,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private readonly IPublishLogService _logService;
     private readonly ObservableCollection<PublishProject> _projects = [];
     private string _rootPath = @"C:\Git";
-    private string _status = "Bereit.";
+    private string _status = "Ready.";
     private string _output = string.Empty;
     private string _projectsHeading = "Discovered projects";
     private bool _isRunning;
@@ -36,6 +36,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                       ?? throw new ArgumentNullException(nameof(logService));
         _projects.CollectionChanged += (_, _) =>
                                        {
+                                           OnPropertyChanged(nameof(SelfUpdateProject));
+                                           OnPropertyChanged(nameof(CanSelfUpdate));
                                            OnPropertyChanged(nameof(SelectedCount));
                                            OnPropertyChanged(nameof(SelectedCountText));
                                            OnPropertyChanged(nameof(ProjectCountText));
@@ -95,7 +97,22 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public bool IsIdle => !_isRunning && !_isDiscovering;
     public int SelectedCount => _projects.Count(project => project.IsSelected);
     public string SelectedCountText => $"Publish selected ({SelectedCount})";
-    public string ProjectCountText => $"Publish all ({_projects.Count})";
+
+    public string ProjectCountText
+    {
+        get
+        {
+            var selfUpdateProject = SelfUpdateProject;
+            var publishableCount = _projects.Count(project =>
+                                                       !ReferenceEquals(project, selfUpdateProject));
+            return $"Publish all ({publishableCount})";
+        }
+    }
+
+    public PublishProject? SelfUpdateProject =>
+        _projects.FirstOrDefault(IsSelfUpdateProject);
+
+    public bool CanSelfUpdate => SelfUpdateProject is not null;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -128,11 +145,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             IsDiscovering = true;
             Status = $"Searching for publish scripts in {fullRootPath} ...";
             var projects = await Task.Run(() =>
-            {
-                var discoveredProjects = _projectDiscovery.Discover(fullRootPath);
-                _runHistoryReader.LoadFor(discoveredProjects, fullRootPath);
-                return discoveredProjects;
-            });
+                                          {
+                                              var discoveredProjects = _projectDiscovery.Discover(fullRootPath);
+                                              _runHistoryReader.LoadFor(discoveredProjects, fullRootPath);
+                                              return discoveredProjects;
+                                          });
 
             foreach (var project in projects)
             {
@@ -316,6 +333,28 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
+    private static bool IsSelfUpdateProject(PublishProject project)
+    {
+        if (!string.Equals(project.Name, "Publish Manager", StringComparison.Ordinal)
+            || !string.Equals(
+                Path.GetFileName(project.Path),
+                "scripts",
+                StringComparison.OrdinalIgnoreCase)
+            || !File.Exists(Path.Combine(project.Path, "publish.ps1"))
+            || !File.Exists(Path.Combine(project.Path, "self-update.ps1")))
+        {
+            return false;
+        }
+
+        var repositoryRoot = Directory.GetParent(project.Path)?.FullName;
+        return repositoryRoot is not null
+               && File.Exists(Path.Combine(
+                   repositoryRoot,
+                   "src",
+                   "PublishManager.Avalonia",
+                   "PublishManager.Avalonia.csproj"));
+    }
+
     private void AppendOutput(string message)
     {
         Output = string.IsNullOrEmpty(Output)
@@ -341,5 +380,5 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
         => PropertyChanged?.Invoke(
             this,
-            new PropertyChangedEventArgs(propertyName));
+            new(propertyName));
 }

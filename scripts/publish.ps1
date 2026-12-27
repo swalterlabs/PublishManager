@@ -1,119 +1,200 @@
-# This script is used to publish the App for different runtimes.
-# It uses the configuration from publish.json to determine target framework, runtimes, and projects.
+param(
+    [switch]$SkipAppLauncherUpdate
+)
 
-# Get the repository root (parent of the 'scripts' directory)
+$ErrorActionPreference = "Stop"
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
-
-# Load the certificate for signing (if available)
-$cert = Get-ChildItem Cert:\CurrentUser\My -ErrorAction SilentlyContinue | Where-Object {
-    # Matcht auf den Namen (egal ob mit oder ohne Leerzeichen beim "CN =")
-    $_.Subject -match "CN\s*=\s*SWalter Labs" -and
-    # Stellt sicher, dass das Zertifikat überhaupt zum Signieren verwendet werden KANN (Private Key vorhanden)
-    $_.HasPrivateKey -eq $true
-} | Select-Object -First 1
-
-# Load configuration from publish.json
 $configPath = Join-Path $PSScriptRoot "publish.json"
-if (!(Test-Path $configPath)) {
-    Write-Error "Could not find configuration at $configPath"
-    exit 1
+if (!(Test-Path -LiteralPath $configPath -PathType Leaf)) {
+    throw "Could not find configuration at $configPath."
 }
-$config = Get-Content $configPath | ConvertFrom-Json
-$appsDirectory = "C:\Apps"
+
+try {
+    $config = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Json -ErrorAction Stop
+}
+catch {
+    throw "Could not read publish configuration at $configPath`: $($_.Exception.Message)"
+}
+
+if ([string]::IsNullOrWhiteSpace($config.appsDirectory)) {
+    throw "The publish configuration must define appsDirectory."
+}
+
+$appsDirectory = [System.IO.Path]::GetFullPath($config.appsDirectory)
+$cert = Get-ChildItem Cert:\CurrentUser\My -ErrorAction SilentlyContinue |
+    Where-Object {
+        $_.Subject -match "CN\s*=\s*SWalter Labs" -and $_.HasPrivateKey
+    } |
+    Select-Object -First 1
+
+function Invoke-DotNet {
+    param(
+        [Parameter(Mandatory)]
+        [string[]]$Arguments
+    )
+
+    & dotnet @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "dotnet $($Arguments -join ' ') failed with exit code $LASTEXITCODE."
+    }
+}
 
 foreach ($publishItem in $config.profiles) {
-    if ($publishItem.withAppLauncher -and $publishItem.appLauncherSignerThumbprint -notmatch '\A[0-9A-Fa-f]{40}\z') {
+    if ($publishItem.withAppLauncher -and
+        !$SkipAppLauncherUpdate -and
+        $publishItem.appLauncherSignerThumbprint -notmatch '\A[0-9A-Fa-f]{40}\z') {
         throw "Profile '$($publishItem.project)' must define a trusted 40-character appLauncherSignerThumbprint before publishing."
     }
 }
 
-# Move to repo root for dotnet commands
 Push-Location $repoRoot
+try {
+    Write-Output "Starting build process in $repoRoot..."
+    Invoke-DotNet -Arguments @("clean")
+    Invoke-DotNet -Arguments @("restore")
+    Invoke-DotNet -Arguments @("build")
 
-Write-Output "Starting build process in $repoRoot..."
-dotnet clean
-dotnet restore
-dotnet build
-
-foreach ($publishItem in $config.profiles) {
-    $project = $publishItem.project
-    $runtimes = $publishItem.runtimes
-    $targetFramework = $publishItem.targetFramework
-    $selfContained = if ($publishItem.selfContained) { "--self-contained" } else { "--no-self-contained" }
-
-    # Project path is relative to repo root: src/ProjectName/ProjectName.csproj
-    $projectPath = [System.IO.Path]::Combine("src", $project, "$project.csproj")
-    
-    $outputBase = "$appsDirectory\$project"
-
-    foreach ($runtime in $runtimes) {
-        $outputPath = "$outputBase\$runtime"
-        Write-Output "Publishing $project for $runtime..."
-        if (Test-Path $outputPath) {
-            Remove-Item -Path $outputPath -Recurse -Force
+    foreach ($publishItem in $config.profiles) {
+        $project = $publishItem.project
+        $targetFramework = $publishItem.targetFramework
+        $selfContained = if ($publishItem.selfContained) {
+            "--self-contained"
+        }
+        else {
+            "--no-self-contained"
         }
 
-        dotnet publish $projectPath -c Release -o $outputPath -r $runtime -f $targetFramework $selfContained -p:DebugType=none
-        Get-ChildItem $outputPath -Filter *.pdb | Remove-Item -Force
+        $projectPath = Join-Path $repoRoot (Join-Path "src\$project" "$project.csproj")
+        if (!(Test-Path -LiteralPath $projectPath -PathType Leaf)) {
+            throw "Project file not found: $projectPath."
+        }
 
-        if ($cert) {
-            Write-Output "Signing binaries in $outputPath..."
-            Get-ChildItem $outputPath -Include *.exe, *.dll -Recurse | ForEach-Object {
-                $signature = Set-AuthenticodeSignature -FilePath $_.FullName -Certificate $cert -HashAlgorithm SHA256 -ErrorAction Stop
-                if ($signature.Status -ne "Valid") {
-                    throw "Failed to sign $($_.FullName): $($signature.StatusMessage)"
+        $outputBase = Join-Path $appsDirectory $project
+        New-Item -ItemType Directory -Path $outputBase -Force | Out-Null
+
+        foreach ($runtime in $publishItem.runtimes) {
+            $outputPath = Join-Path $outputBase $runtime
+            $stagingPath = Join-Path $outputBase "$runtime.staging.$([guid]::NewGuid().ToString('N'))"
+            $backupPath = Join-Path $outputBase "$runtime.backup.$([guid]::NewGuid().ToString('N'))"
+
+            try {
+                Write-Output "Publishing $project for $runtime to staging..."
+                Invoke-DotNet -Arguments @(
+                    "publish",
+                    $projectPath,
+                    "-c", "Release",
+                    "-o", $stagingPath,
+                    "-r", $runtime,
+                    "-f", $targetFramework,
+                    $selfContained,
+                    "-p:DebugType=none"
+                )
+
+                $applicationPath = Join-Path $stagingPath "$project.exe"
+                if (!(Test-Path -LiteralPath $applicationPath -PathType Leaf)) {
+                    throw "Published application not found at $applicationPath."
+                }
+
+                Get-ChildItem -LiteralPath $stagingPath -Filter *.pdb -File -Recurse |
+                    Remove-Item -Force
+
+                if ($cert) {
+                    Write-Output "Signing binaries for $runtime..."
+                    Get-ChildItem -LiteralPath $stagingPath -File -Recurse |
+                        Where-Object { $_.Extension -in ".exe", ".dll" } |
+                        ForEach-Object {
+                            $signature = Set-AuthenticodeSignature `
+                                -FilePath $_.FullName `
+                                -Certificate $cert `
+                                -HashAlgorithm SHA256 `
+                                -ErrorAction Stop
+                            if ($signature.Status -ne "Valid") {
+                                throw "Failed to sign $($_.FullName): $($signature.StatusMessage)"
+                            }
+                        }
+                }
+                else {
+                    Write-Warning "No matching code-signing certificate found. Binaries will not be signed."
+                }
+
+                if (Test-Path -LiteralPath $outputPath) {
+                    Move-Item -LiteralPath $outputPath -Destination $backupPath -ErrorAction Stop
+                }
+
+                try {
+                    Move-Item -LiteralPath $stagingPath -Destination $outputPath -ErrorAction Stop
+                }
+                catch {
+                    if (!(Test-Path -LiteralPath $outputPath) -and
+                        (Test-Path -LiteralPath $backupPath)) {
+                        Move-Item -LiteralPath $backupPath -Destination $outputPath -ErrorAction Stop
+                    }
+
+                    throw
+                }
+
+                if (Test-Path -LiteralPath $backupPath) {
+                    try {
+                        Remove-Item -LiteralPath $backupPath -Recurse -Force -ErrorAction Stop
+                    }
+                    catch {
+                        Write-Warning "Published $runtime successfully, but could not remove backup $backupPath."
+                    }
+                }
+            }
+            finally {
+                if (Test-Path -LiteralPath $stagingPath) {
+                    Remove-Item -LiteralPath $stagingPath -Recurse -Force -ErrorAction Stop
                 }
             }
         }
-        else {
-            Write-Warning "No matching code-signing certificate found. Binaries will not be signed."
-        }
-    }
 
-    if ($publishItem.withAppLauncher) {
-        $appLauncherSource = "$appsDirectory\AppLauncher\win-x64\AppLauncher.exe"
-        $appLauncherTarget = "$appsDirectory\$project\$project.exe"
+        if ($publishItem.withAppLauncher -and !$SkipAppLauncherUpdate) {
+            $appLauncherSource = Join-Path $appsDirectory "AppLauncher\win-x64\AppLauncher.exe"
+            $appLauncherTarget = Join-Path $outputBase "$project.exe"
 
-        if (!(Test-Path -LiteralPath $appLauncherSource -PathType Leaf)) {
-            throw "AppLauncher not found at $appLauncherSource."
-        }
-
-        Write-Output "Verifying and copying AppLauncher to $appLauncherTarget..."
-        if (!(Test-Path "$appsDirectory\$project")) {
-            New-Item -ItemType Directory -Path "$appsDirectory\$project" -Force
-        }
-
-        $appLauncherTemp = "$appLauncherTarget.$([guid]::NewGuid().ToString('N')).tmp"
-        try {
-            Copy-Item -LiteralPath $appLauncherSource -Destination $appLauncherTemp -ErrorAction Stop
-            $launcherSignature = Get-AuthenticodeSignature -LiteralPath $appLauncherTemp
-            if ($launcherSignature.Status -ne "Valid") {
-                throw "AppLauncher signature is not valid: $($launcherSignature.StatusMessage)"
+            if (!(Test-Path -LiteralPath $appLauncherSource -PathType Leaf)) {
+                throw "AppLauncher not found at $appLauncherSource."
             }
 
-            if ($launcherSignature.SignerCertificate.Thumbprint -ine $publishItem.appLauncherSignerThumbprint) {
-                throw "AppLauncher signer thumbprint mismatch. Expected $($publishItem.appLauncherSignerThumbprint), got $($launcherSignature.SignerCertificate.Thumbprint)."
+            Write-Output "Verifying and copying AppLauncher to $appLauncherTarget..."
+            $appLauncherTemp = "$appLauncherTarget.$([guid]::NewGuid().ToString('N')).tmp"
+            try {
+                Copy-Item -LiteralPath $appLauncherSource -Destination $appLauncherTemp -ErrorAction Stop
+                $launcherSignature = Get-AuthenticodeSignature -LiteralPath $appLauncherTemp
+                if ($launcherSignature.Status -ne "Valid") {
+                    throw "AppLauncher signature is not valid: $($launcherSignature.StatusMessage)"
+                }
+
+                if ($launcherSignature.SignerCertificate.Thumbprint -ine $publishItem.appLauncherSignerThumbprint) {
+                    throw "AppLauncher signer thumbprint mismatch."
+                }
+
+                Move-Item -LiteralPath $appLauncherTemp -Destination $appLauncherTarget -Force -ErrorAction Stop
+            }
+            finally {
+                if (Test-Path -LiteralPath $appLauncherTemp) {
+                    Remove-Item -LiteralPath $appLauncherTemp -Force -ErrorAction Stop
+                }
             }
 
-            Move-Item -LiteralPath $appLauncherTemp -Destination $appLauncherTarget -Force -ErrorAction Stop
-        }
-        finally {
-            if (Test-Path -LiteralPath $appLauncherTemp) {
-                Remove-Item -LiteralPath $appLauncherTemp -Force -ErrorAction Stop
+            if ($cert) {
+                Write-Output "Signing AppLauncher at $appLauncherTarget..."
+                $signature = Set-AuthenticodeSignature `
+                    -FilePath $appLauncherTarget `
+                    -Certificate $cert `
+                    -HashAlgorithm SHA256 `
+                    -ErrorAction Stop
+                if ($signature.Status -ne "Valid") {
+                    throw "Failed to sign $appLauncherTarget`: $($signature.StatusMessage)"
+                }
             }
-        }
 
-        if ($cert) {
-            Write-Output "Signing AppLauncher at $appLauncherTarget..."
-            $signature = Set-AuthenticodeSignature -FilePath $appLauncherTarget -Certificate $cert -HashAlgorithm SHA256 -ErrorAction Stop
-            if ($signature.Status -ne "Valid") {
-                throw "Failed to sign $appLauncherTarget`: $($signature.StatusMessage)"
-            }
+            Write-Output "Launcher ready: $appLauncherTarget"
         }
-        Write-Output "Launcher ready: $appLauncherTarget"
     }
 }
-
-# Return to original location
-Pop-Location
-Set-Location $PSScriptRoot
+finally {
+    Pop-Location
+}

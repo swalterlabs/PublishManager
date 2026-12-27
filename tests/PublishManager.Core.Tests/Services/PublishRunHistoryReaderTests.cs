@@ -1,10 +1,5 @@
-using AutoFixture.Idioms;
-using AwesomeAssertions;
-
 using PublishManager.Core.Models;
 using PublishManager.Core.Services;
-
-using Xunit;
 
 namespace PublishManager.Core.Tests.Services;
 
@@ -26,7 +21,7 @@ public sealed class PublishRunHistoryReaderTests
     public void Methods_HaveNullGuards(GuardClauseAssertion assertion)
     {
         assertion.Verify(typeof(PublishRunHistoryReader).GetMethods()
-            .Where(method => !method.IsAbstract));
+                                                        .Where(method => !method.IsAbstract));
     }
 
     [Fact]
@@ -71,10 +66,10 @@ public sealed class PublishRunHistoryReaderTests
 
             firstProject.LastRunStatus.Should().Be("Failed (3)");
             firstProject.LastRunAt!.Value.DateTime.Should().Be(
-                new DateTime(2026, 12, 27, 11, 0, 0));
+                new(2026, 12, 27, 11, 0, 0));
             secondProject.LastRunStatus.Should().Be("Succeeded");
             secondProject.LastRunAt!.Value.DateTime.Should().Be(
-                new DateTime(2026, 12, 26, 12, 10, 0));
+                new(2026, 12, 26, 12, 10, 0));
             neverRunProject.LastRunStatus.Should().Be("Never run");
             neverRunProject.LastRunAt.Should().BeNull();
         }

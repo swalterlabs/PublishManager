@@ -13,8 +13,8 @@ public sealed class PublishLogSession : IPublishLogSession
 
         LogPath = logPath;
         ErrorLogPath = errorLogPath;
-        _logWriter = new StreamWriter(logPath, append: false);
-        _errorLogWriter = new StreamWriter(errorLogPath, append: false);
+        _logWriter = new(logPath, append: false);
+        _errorLogWriter = new(errorLogPath, append: false);
     }
 
     public string LogPath { get; }

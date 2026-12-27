@@ -1,9 +1,4 @@
-using AutoFixture.Idioms;
-using AwesomeAssertions;
-
 using PublishManager.Core.Services;
-
-using Xunit;
 
 namespace PublishManager.Core.Tests.Services;
 
@@ -41,9 +36,9 @@ public sealed class PublishLogSessionTests
     public void Methods_HaveNullGuards(GuardClauseAssertion assertion)
     {
         assertion.Verify(typeof(PublishLogSession).GetMethods()
-            .Where(method => !method.IsAbstract
-                             & !method.Name.StartsWith("Dispose")
-                             & !method.Name.StartsWith("get_")));
+                                                  .Where(method => !method.IsAbstract
+                                                                   & !method.Name.StartsWith("Dispose")
+                                                                   & !method.Name.StartsWith("get_")));
     }
 
     [Theory, NSubstituteOmitAutoPropertiesTrueAutoData]

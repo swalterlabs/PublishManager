@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-
 using PublishManager.Core.Models;
 
 namespace PublishManager.Core.Services;
@@ -27,11 +26,11 @@ public sealed class PublishRunHistoryReader : IPublishRunHistoryReader
             : StringComparer.Ordinal;
         var latestRuns = new Dictionary<string, RunHistory>(pathComparer);
         var logFiles = Directory
-            .EnumerateFiles(logDirectory, "publish_*.log", SearchOption.TopDirectoryOnly)
-            .Where(path => !Path.GetFileName(path).StartsWith(
-                "publish_errors_",
-                StringComparison.OrdinalIgnoreCase))
-            .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase);
+                       .EnumerateFiles(logDirectory, "publish_*.log", SearchOption.TopDirectoryOnly)
+                       .Where(path => !Path.GetFileName(path).StartsWith(
+                                  "publish_errors_",
+                                  StringComparison.OrdinalIgnoreCase))
+                       .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase);
 
         foreach (var logFile in logFiles)
         {
@@ -79,7 +78,7 @@ public sealed class PublishRunHistoryReader : IPublishRunHistoryReader
             if (!latestRuns.TryGetValue(currentProjectPath, out var existing)
                 || currentRunStartedAt >= existing.ExecutedAt)
             {
-                latestRuns[currentProjectPath] = new RunHistory(
+                latestRuns[currentProjectPath] = new(
                     result,
                     currentRunStartedAt);
             }
@@ -136,7 +135,7 @@ public sealed class PublishRunHistoryReader : IPublishRunHistoryReader
         }
 
         var start = message.StartsWith("Starting ", StringComparison.OrdinalIgnoreCase)
-            || message.StartsWith("Starte ", StringComparison.OrdinalIgnoreCase);
+                    || message.StartsWith("Starte ", StringComparison.OrdinalIgnoreCase);
         if (!start)
         {
             return false;

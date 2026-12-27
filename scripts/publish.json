@@ -1,5 +1,6 @@
 {
     "pipelineName": "Publish Manager",
+    "appsDirectory": "C:\\Apps",
     "profiles": [
         {
             "project": "PublishManager.Avalonia",

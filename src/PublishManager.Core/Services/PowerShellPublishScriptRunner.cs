@@ -29,17 +29,18 @@ public sealed class PowerShellPublishScriptRunner : IPublishScriptRunner
         startInfo.ArgumentList.Add(
             "& $env:PUBLISH_MANAGER_SCRIPT; if ($LASTEXITCODE) { exit $LASTEXITCODE }");
 
-        using var process = new Process { StartInfo = startInfo };
+        using var process = new Process();
+        process.StartInfo = startInfo;
         if (!process.Start())
         {
-            throw new InvalidOperationException("PowerShell konnte nicht gestartet werden.");
+            throw new InvalidOperationException("Could not start PowerShell.");
         }
 
         var standardOutputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var standardErrorTask = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
 
-        return new PublishScriptResult(
+        return new(
             process.ExitCode,
             await standardOutputTask,
             await standardErrorTask);

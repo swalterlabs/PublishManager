@@ -1,5 +1,8 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Windowing;
 using PublishManager.Avalonia.ViewModels;
@@ -31,7 +34,7 @@ public partial class MainWindow : FAAppWindow
     private async void BrowseRoot(object? sender, RoutedEventArgs e)
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(
-            new FolderPickerOpenOptions
+            new()
             {
                 Title = "Select repository root folder",
                 AllowMultiple = false
@@ -74,6 +77,21 @@ public partial class MainWindow : FAAppWindow
             return;
         }
 
+        if (viewModel.SelfUpdateProject is { } selfUpdateProject
+            && selected.Contains(selfUpdateProject))
+        {
+            if (selected.Length == 1)
+            {
+                await UpdatePublishManagerAsync();
+            }
+            else
+            {
+                viewModel.Status = "Update Publish Manager separately with the Update app button.";
+            }
+
+            return;
+        }
+
         await viewModel.PublishAsync(selected);
     }
 
@@ -84,16 +102,23 @@ public partial class MainWindow : FAAppWindow
             return;
         }
 
-        if (viewModel.Projects.Count == 0)
+        var projectsToPublish = viewModel.Projects
+                                         .Where(project => !ReferenceEquals(
+                                                    project,
+                                                    viewModel.SelfUpdateProject))
+                                         .ToArray();
+        if (projectsToPublish.Length == 0)
         {
-            viewModel.Status = "No publish scripts found.";
+            viewModel.Status = viewModel.CanSelfUpdate
+                ? "Use Update app to update Publish Manager."
+                : "No publish scripts found.";
             return;
         }
 
         var dialog = new FAContentDialog
                      {
                          Title = "Publish all discovered projects?",
-                         Content = $"All {viewModel.Projects.Count} discovered sub-publish scripts will run sequentially.",
+                         Content = $"All {projectsToPublish.Length} other discovered sub-publish scripts will run sequentially. Use Update app to update Publish Manager.",
                          PrimaryButtonText = "Publish all",
                          CloseButtonText = "Cancel",
                          DefaultButton = FAContentDialogButton.Close
@@ -101,7 +126,97 @@ public partial class MainWindow : FAAppWindow
 
         if (await dialog.ShowAsync(this) == FAContentDialogResult.Primary)
         {
-            await viewModel.PublishAsync([.. viewModel.Projects]);
+            await viewModel.PublishAsync(projectsToPublish);
+        }
+    }
+
+    private async void UpdatePublishManager(object? sender, RoutedEventArgs e)
+        => await UpdatePublishManagerAsync();
+
+    private async Task UpdatePublishManagerAsync()
+    {
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.SelfUpdateProject is not { } project)
+        {
+            return;
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            viewModel.Status = "Self-update is only available on Windows.";
+            return;
+        }
+
+        var runtime = RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.X64 => "win-x64",
+            Architecture.Arm64 => "win-arm64",
+            _ => null
+        };
+        if (runtime is null)
+        {
+            viewModel.Status = "Self-update is not configured for this processor architecture.";
+            return;
+        }
+
+        var dialog = new FAContentDialog
+                     {
+                         Title = "Update Publish Manager?",
+                         Content =
+                             "The app will close while the configured Windows runtime builds are prepared. Existing runtime folders are replaced only after publishing succeeds. A separate helper will restart this app afterward.",
+                         PrimaryButtonText = "Update and restart",
+                         CloseButtonText = "Cancel",
+                         DefaultButton = FAContentDialogButton.Close
+                     };
+
+        if (await dialog.ShowAsync(this) != FAContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        var repositoryRoot = Directory.GetParent(project.Path)?.FullName;
+        if (repositoryRoot is null)
+        {
+            viewModel.Status = "Could not determine the Publish Manager repository root.";
+            return;
+        }
+
+        try
+        {
+            var helperPath = Path.Combine(project.Path, "self-update.ps1");
+            using var currentProcess = Process.GetCurrentProcess();
+            var startInfo = new ProcessStartInfo
+                            {
+                                FileName = "pwsh",
+                                WorkingDirectory = project.Path,
+                                UseShellExecute = true
+                            };
+            startInfo.ArgumentList.Add("-NoLogo");
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-File");
+            startInfo.ArgumentList.Add(helperPath);
+            startInfo.ArgumentList.Add("-RepositoryRoot");
+            startInfo.ArgumentList.Add(repositoryRoot);
+            startInfo.ArgumentList.Add("-WaitForProcessId");
+            startInfo.ArgumentList.Add(currentProcess.Id.ToString(CultureInfo.InvariantCulture));
+            startInfo.ArgumentList.Add("-WaitForProcessStartTimeTicks");
+            startInfo.ArgumentList.Add(
+                currentProcess.StartTime.ToUniversalTime().Ticks.ToString(
+                    CultureInfo.InvariantCulture));
+            startInfo.ArgumentList.Add("-Runtime");
+            startInfo.ArgumentList.Add(runtime);
+
+            using var helperProcess = Process.Start(startInfo)
+                                      ?? throw new InvalidOperationException("Could not start the self-update helper.");
+            Close();
+        }
+        catch (Exception exception) when (
+            exception is IOException
+                or InvalidOperationException
+                or Win32Exception
+                or ArgumentException)
+        {
+            viewModel.Status = $"Could not start the self-update helper: {exception.Message}";
         }
     }
 
