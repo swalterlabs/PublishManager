@@ -1,0 +1,142 @@
+<windowing:FAAppWindow xmlns="https://github.com/avaloniaui"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:controls="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
+                       xmlns:viewModels="clr-namespace:PublishManager.Avalonia.ViewModels"
+                       xmlns:models="clr-namespace:PublishManager.Core.Models;assembly=PublishManager.Core"
+                       xmlns:windowing="clr-namespace:FluentAvalonia.UI.Windowing;assembly=FluentAvalonia"
+                       xmlns:swalter="clr-namespace:SWalter.Core.Avalonia.Controls;assembly=SWalter.Core.Avalonia"
+                       x:Class="PublishManager.Avalonia.Views.MainWindow"
+                       x:DataType="viewModels:MainWindowViewModel"
+                       Width="1200"
+                       Height="760"
+                       MinWidth="760"
+                       MinHeight="560"
+                       Title="Publish Manager">
+    <Panel Name="RootPanel">
+        <swalter:TitleBarControl Icon="/Assets/publish-manager.ico"
+                                 Name="TitleBarControl" />
+
+        <Panel Name="MainPanel" Margin="0,30,0,0">
+            <Grid Margin="16" RowDefinitions="Auto,*,Auto,*" RowSpacing="12">
+                <Grid ColumnDefinitions="*,Auto,Auto"
+                      ColumnSpacing="8">
+                    <TextBox Text="{Binding RootPath, Mode=TwoWay}"
+                             IsEnabled="{Binding IsIdle}"
+                             VerticalContentAlignment="Center"
+                             PlaceholderText="Repository root folder" />
+                    <Button Grid.Column="1"
+                            Content="Browse..."
+                            IsEnabled="{Binding IsIdle}"
+                            Click="BrowseRoot" />
+                    <Button Grid.Column="2"
+                            Content="Find scripts"
+                            IsEnabled="{Binding IsIdle}"
+                            Click="RefreshProjects" />
+                </Grid>
+
+                <Border Grid.Row="1"
+                        Padding="12"
+                        CornerRadius="8"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <TextBlock VerticalAlignment="Center"
+                                       FontWeight="SemiBold"
+                                       Text="{Binding ProjectsHeading}" />
+                            <Button Grid.Column="1"
+                                    Content="Select all"
+                                    IsEnabled="{Binding IsIdle}"
+                                    Click="SelectAll" />
+                            <Button Grid.Column="2"
+                                    Content="Clear selection"
+                                    IsEnabled="{Binding IsIdle}"
+                                    Click="ClearSelection" />
+                        </Grid>
+
+                        <DataGrid Grid.Row="1"
+                                  ItemsSource="{Binding Projects}"
+                                  AutoGenerateColumns="False"
+                                  GridLinesVisibility="Horizontal"
+                                  SelectionMode="Single"
+                                  IsEnabled="{Binding IsIdle}"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridCheckBoxColumn Header="Select"
+                                                        Binding="{Binding IsSelected, Mode=TwoWay}"
+                                                        Width="90"
+                                                        x:DataType="models:PublishProject" />
+                                <DataGridTextColumn Header="Project"
+                                                    Binding="{Binding Name}"
+                                                    SortMemberPath="Name"
+                                                    Width="*"
+                                                    IsReadOnly="True"
+                                                    x:DataType="models:PublishProject" />
+                                <DataGridTextColumn Header="Repository path"
+                                                    Binding="{Binding Path}"
+                                                    SortMemberPath="Path"
+                                                    Width="2*"
+                                                    IsReadOnly="True"
+                                                    x:DataType="models:PublishProject" />
+                                <DataGridTextColumn Header="Publish script"
+                                                    Binding="{Binding ScriptPath}"
+                                                    SortMemberPath="ScriptPath"
+                                                    Width="2*"
+                                                    IsReadOnly="True"
+                                                    x:DataType="models:PublishProject" />
+                                <DataGridTextColumn Header="Current status"
+                                                    Binding="{Binding Status}"
+                                                    SortMemberPath="Status"
+                                                    Width="140"
+                                                    IsReadOnly="True"
+                                                    x:DataType="models:PublishProject" />
+                                <DataGridTextColumn Header="Last run result"
+                                                    Binding="{Binding LastRunStatus}"
+                                                    SortMemberPath="LastRunStatus"
+                                                    Width="160"
+                                                    IsReadOnly="True"
+                                                    x:DataType="models:PublishProject" />
+                                <DataGridTextColumn Header="Last execution"
+                                                    Binding="{Binding LastExecutionText}"
+                                                    SortMemberPath="LastRunAt"
+                                                    Width="170"
+                                                    IsReadOnly="True"
+                                                    x:DataType="models:PublishProject" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="2"
+                      ColumnDefinitions="*,Auto,Auto,Auto"
+                      ColumnSpacing="8">
+                    <TextBlock VerticalAlignment="Center"
+                               Text="{Binding Status}" />
+                    <Button Grid.Column="1"
+                            Content="{Binding SelectedCountText}"
+                            IsEnabled="{Binding IsIdle}"
+                            Click="PublishSelected" />
+                    <Button Grid.Column="2"
+                            Content="{Binding ProjectCountText}"
+                            IsEnabled="{Binding IsIdle}"
+                            Click="PublishAll" />
+                    <Button Grid.Column="3"
+                            ToolTip.Tip="About"
+                            Click="ShowAbout">
+                        <controls:FASymbolIcon Symbol="More" FontSize="18" />
+                    </Button>
+                </Grid>
+
+                <TextBox Grid.Row="3"
+                         MinHeight="180"
+                         Text="{Binding Output}"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         FontFamily="Cascadia Mono,Consolas,monospace"
+                         TextWrapping="Wrap"
+                         PlaceholderText="Run output and log messages appear here." />
+            </Grid>
+        </Panel>
+    </Panel>
+</windowing:FAAppWindow>

@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/PublishManager.Core/PublishManager.Core.csproj" />
+    <Project Path="src/PublishManager.Avalonia/PublishManager.Avalonia.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PublishManager.Core.Tests/PublishManager.Core.Tests.csproj" />
+    <Project Path="tests/PublishManager.Avalonia.Tests/PublishManager.Avalonia.Tests.csproj" />
+  </Folder>
+</Solution>
