@@ -3,11 +3,13 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Avalonia.Interactivity;
+using AvaloniaEdit.TextMate;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Windowing;
 using PublishManager.Avalonia.ViewModels;
 using SWalter.About.Avalonia;
 using SWalter.Core.Avalonia.DependencyInjection;
+using TextMateSharp.Grammars;
 
 namespace PublishManager.Avalonia.Views;
 
@@ -16,6 +18,7 @@ public partial class MainWindow : FAAppWindow
     public MainWindow()
     {
         InitializeComponent();
+
         Opened += async (_, _) =>
                   {
                       if (DataContext is MainWindowViewModel viewModel)
@@ -23,6 +26,11 @@ public partial class MainWindow : FAAppWindow
                           await viewModel.DiscoverAsync();
                       }
                   };
+
+        var registryOptions = new RegistryOptions(ThemeName.DarkPlus);
+
+        var textMateInstallation = LogOutput.InstallTextMate(registryOptions);
+        textMateInstallation.SetGrammar(registryOptions.GetScopeByLanguageId(registryOptions.GetLanguageByExtension(".log").Id));
     }
 
     private async void ShowAbout(object? sender, RoutedEventArgs e)

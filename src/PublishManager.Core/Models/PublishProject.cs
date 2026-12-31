@@ -6,11 +6,6 @@ namespace PublishManager.Core.Models;
 
 public sealed class PublishProject : INotifyPropertyChanged
 {
-    private bool _isSelected = true;
-    private string _status = "Ready";
-    private string _lastRunStatus = "Never run";
-    private DateTimeOffset? _lastRunAt;
-
     public PublishProject(string name, string path, string scriptPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -28,28 +23,28 @@ public sealed class PublishProject : INotifyPropertyChanged
 
     public bool IsSelected
     {
-        get => _isSelected;
-        set => SetProperty(ref _isSelected, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = true;
 
     public string Status
     {
-        get => _status;
-        set => SetProperty(ref _status, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = "Ready";
 
     public string LastRunStatus
     {
-        get => _lastRunStatus;
-        set => SetProperty(ref _lastRunStatus, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = "Never run";
 
     public DateTimeOffset? LastRunAt
     {
-        get => _lastRunAt;
+        get;
         set
         {
-            if (SetProperty(ref _lastRunAt, value))
+            if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(LastExecutionText));
             }

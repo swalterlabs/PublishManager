@@ -5,6 +5,8 @@
                        xmlns:models="clr-namespace:PublishManager.Core.Models;assembly=PublishManager.Core"
                        xmlns:windowing="clr-namespace:FluentAvalonia.UI.Windowing;assembly=FluentAvalonia"
                        xmlns:swalter="clr-namespace:SWalter.Core.Avalonia.Controls;assembly=SWalter.Core.Avalonia"
+                       xmlns:avaloniaEdit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+                       xmlns:mvvm="clr-namespace:SWalter.Core.Avalonia.Mvvm;assembly=SWalter.Core.Avalonia"
                        x:Class="PublishManager.Avalonia.Views.MainWindow"
                        x:DataType="viewModels:MainWindowViewModel"
                        Width="1200"
@@ -114,14 +116,16 @@
                       ColumnSpacing="8">
                     <TextBlock VerticalAlignment="Center"
                                Text="{Binding Status}" />
+                    <!-- ReSharper disable once Xaml.StyleClassNotFound -->
                     <Button Grid.Column="1"
+                            Content="{Binding ProjectCountText}"
+                            IsEnabled="{Binding IsIdle}"
+                            Click="PublishAll"
+                            Classes="accent" />
+                    <Button Grid.Column="2"
                             Content="{Binding SelectedCountText}"
                             IsEnabled="{Binding IsIdle}"
                             Click="PublishSelected" />
-                    <Button Grid.Column="2"
-                            Content="{Binding ProjectCountText}"
-                            IsEnabled="{Binding IsIdle}"
-                            Click="PublishAll" />
                     <Button Grid.Column="3"
                             Content="Update app"
                             IsVisible="{Binding CanSelfUpdate}"
@@ -134,14 +138,14 @@
                     </Button>
                 </Grid>
 
-                <TextBox Grid.Row="3"
-                         MinHeight="180"
-                         Text="{Binding Output}"
-                         IsReadOnly="True"
-                         AcceptsReturn="True"
-                         FontFamily="Cascadia Mono,Consolas,monospace"
-                         TextWrapping="Wrap"
-                         PlaceholderText="Run output and log messages appear here." />
+                <avaloniaEdit:TextEditor Grid.Row="3"
+                                         MinHeight="180"
+                                         Name="LogOutput"
+                                         mvvm:TextEditorBindingHelper.Text="{Binding Output, Mode=TwoWay}"
+                                         IsReadOnly="True"
+                                         FontFamily="Cascadia Mono,Consolas,monospace"
+                                         WordWrap="True"
+                                         ShowLineNumbers="True" />
             </Grid>
         </Panel>
     </Panel>

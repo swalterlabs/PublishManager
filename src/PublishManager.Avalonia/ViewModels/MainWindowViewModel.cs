@@ -12,11 +12,6 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private readonly IPublishRunHistoryReader _runHistoryReader;
     private readonly IPublishScriptRunner _scriptRunner;
     private readonly IPublishLogService _logService;
-    private readonly ObservableCollection<PublishProject> _projects = [];
-    private string _rootPath = @"C:\Git";
-    private string _status = "Ready.";
-    private string _output = string.Empty;
-    private string _projectsHeading = "Discovered projects";
     private bool _isRunning;
     private bool _isDiscovering;
 
@@ -34,41 +29,41 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                         ?? throw new ArgumentNullException(nameof(scriptRunner));
         _logService = logService
                       ?? throw new ArgumentNullException(nameof(logService));
-        _projects.CollectionChanged += (_, _) =>
-                                       {
-                                           OnPropertyChanged(nameof(SelfUpdateProject));
-                                           OnPropertyChanged(nameof(CanSelfUpdate));
-                                           OnPropertyChanged(nameof(SelectedCount));
-                                           OnPropertyChanged(nameof(SelectedCountText));
-                                           OnPropertyChanged(nameof(ProjectCountText));
-                                       };
+        Projects.CollectionChanged += (_, _) =>
+                                      {
+                                          OnPropertyChanged(nameof(SelfUpdateProject));
+                                          OnPropertyChanged(nameof(CanSelfUpdate));
+                                          OnPropertyChanged(nameof(SelectedCount));
+                                          OnPropertyChanged(nameof(SelectedCountText));
+                                          OnPropertyChanged(nameof(ProjectCountText));
+                                      };
     }
 
-    public ObservableCollection<PublishProject> Projects => _projects;
+    public ObservableCollection<PublishProject> Projects { get; } = [];
 
     public string RootPath
     {
-        get => _rootPath;
-        set => SetProperty(ref _rootPath, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = @"C:\Git";
 
     public string Status
     {
-        get => _status;
-        set => SetProperty(ref _status, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = "Ready.";
 
     public string Output
     {
-        get => _output;
-        private set => SetProperty(ref _output, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = "Run output and log messages appear here.";
 
     public string ProjectsHeading
     {
-        get => _projectsHeading;
-        private set => SetProperty(ref _projectsHeading, value);
-    }
+        get;
+        private set => SetProperty(ref field, value);
+    } = "Discovered projects";
 
     public bool IsRunning
     {
@@ -95,7 +90,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     }
 
     public bool IsIdle => !_isRunning && !_isDiscovering;
-    public int SelectedCount => _projects.Count(project => project.IsSelected);
+    public int SelectedCount => Projects.Count(project => project.IsSelected);
     public string SelectedCountText => $"Publish selected ({SelectedCount})";
 
     public string ProjectCountText
@@ -103,14 +98,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         get
         {
             var selfUpdateProject = SelfUpdateProject;
-            var publishableCount = _projects.Count(project =>
-                                                       !ReferenceEquals(project, selfUpdateProject));
+            var publishableCount = Projects.Count(project =>
+                                                      !ReferenceEquals(project, selfUpdateProject));
             return $"Publish all ({publishableCount})";
         }
     }
 
     public PublishProject? SelfUpdateProject =>
-        _projects.FirstOrDefault(IsSelfUpdateProject);
+        Projects.FirstOrDefault(IsSelfUpdateProject);
 
     public bool CanSelfUpdate => SelfUpdateProject is not null;
 
@@ -123,7 +118,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             return;
         }
 
-        _projects.Clear();
+        Projects.Clear();
         ProjectsHeading = "Discovered projects (0)";
         OnPropertyChanged(nameof(SelectedCount));
 
@@ -154,15 +149,15 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             foreach (var project in projects)
             {
                 project.PropertyChanged += PublishProjectPropertyChanged;
-                _projects.Add(project);
+                Projects.Add(project);
             }
 
-            ProjectsHeading = $"Discovered projects ({_projects.Count})";
-            Status = _projects.Count == 0
+            ProjectsHeading = $"Discovered projects ({Projects.Count})";
+            Status = Projects.Count == 0
                 ? "No sub-publish scripts found."
-                : $"{_projects.Count} project(s) found.";
+                : $"{Projects.Count} project(s) found.";
             AppendOutput(
-                $"Search in {fullRootPath}: {_projects.Count} project(s) found.");
+                $"Search in {fullRootPath}: {Projects.Count} project(s) found.");
         }
         catch (Exception exception) when (
             exception is IOException
@@ -182,7 +177,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public void SetAllSelected(bool isSelected)
     {
-        foreach (var project in _projects)
+        foreach (var project in Projects)
         {
             project.IsSelected = isSelected;
         }
