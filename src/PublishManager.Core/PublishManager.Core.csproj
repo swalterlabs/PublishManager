@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Description>Publish Manager Core</Description>
-  </PropertyGroup>
+	<PropertyGroup>
+		<Description>Publish Manager Core</Description>
+	</PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="SWalter.Core.DependencyInjection" />
-  </ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="SWalter.Core.DependencyInjection" />
+	</ItemGroup>
 </Project>

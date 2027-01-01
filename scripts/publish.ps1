@@ -23,10 +23,10 @@ if ([string]::IsNullOrWhiteSpace($config.appsDirectory)) {
 
 $appsDirectory = [System.IO.Path]::GetFullPath($config.appsDirectory)
 $cert = Get-ChildItem Cert:\CurrentUser\My -ErrorAction SilentlyContinue |
-    Where-Object {
-        $_.Subject -match "CN\s*=\s*SWalter Labs" -and $_.HasPrivateKey
-    } |
-    Select-Object -First 1
+Where-Object {
+    $_.Subject -match "CN\s*=\s*SWalter Labs" -and $_.HasPrivateKey
+} |
+Select-Object -First 1
 
 function Invoke-DotNet {
     param(
@@ -37,6 +37,30 @@ function Invoke-DotNet {
     & dotnet @Arguments
     if ($LASTEXITCODE -ne 0) {
         throw "dotnet $($Arguments -join ' ') failed with exit code $LASTEXITCODE."
+    }
+}
+
+function Remove-ItemWithRetry {
+    param(
+        [Parameter(Mandatory)]
+        [string]$LiteralPath,
+        [int]$RetryCount = 3,
+        [int]$DelaySeconds = 1
+    )
+
+    for ($attempt = 0; $attempt -le $RetryCount; $attempt++) {
+        try {
+            Remove-Item -LiteralPath $LiteralPath -Recurse -Force -ErrorAction Stop
+            return
+        }
+        catch {
+            if ($attempt -eq $RetryCount) {
+                throw
+            }
+
+            Write-Warning "Could not remove $LiteralPath. Retrying in $DelaySeconds second(s) (retry $($attempt + 1) of $RetryCount)..."
+            Start-Sleep -Seconds $DelaySeconds
+        }
     }
 }
 
@@ -97,22 +121,22 @@ try {
                 }
 
                 Get-ChildItem -LiteralPath $stagingPath -Filter *.pdb -File -Recurse |
-                    Remove-Item -Force
+                Remove-Item -Force
 
                 if ($cert) {
                     Write-Output "Signing binaries for $runtime..."
                     Get-ChildItem -LiteralPath $stagingPath -File -Recurse |
-                        Where-Object { $_.Extension -in ".exe", ".dll" } |
-                        ForEach-Object {
-                            $signature = Set-AuthenticodeSignature `
-                                -FilePath $_.FullName `
-                                -Certificate $cert `
-                                -HashAlgorithm SHA256 `
-                                -ErrorAction Stop
-                            if ($signature.Status -ne "Valid") {
-                                throw "Failed to sign $($_.FullName): $($signature.StatusMessage)"
-                            }
+                    Where-Object { $_.Extension -in ".exe", ".dll" } |
+                    ForEach-Object {
+                        $signature = Set-AuthenticodeSignature `
+                            -FilePath $_.FullName `
+                            -Certificate $cert `
+                            -HashAlgorithm SHA256 `
+                            -ErrorAction Stop
+                        if ($signature.Status -ne "Valid") {
+                            throw "Failed to sign $($_.FullName): $($signature.StatusMessage)"
                         }
+                    }
                 }
                 else {
                     Write-Warning "No matching code-signing certificate found. Binaries will not be signed."
@@ -136,7 +160,7 @@ try {
 
                 if (Test-Path -LiteralPath $backupPath) {
                     try {
-                        Remove-Item -LiteralPath $backupPath -Recurse -Force -ErrorAction Stop
+                        Remove-ItemWithRetry -LiteralPath $backupPath
                     }
                     catch {
                         Write-Warning "Published $runtime successfully, but could not remove backup $backupPath."
@@ -145,7 +169,7 @@ try {
             }
             finally {
                 if (Test-Path -LiteralPath $stagingPath) {
-                    Remove-Item -LiteralPath $stagingPath -Recurse -Force -ErrorAction Stop
+                    Remove-ItemWithRetry -LiteralPath $stagingPath
                 }
             }
         }

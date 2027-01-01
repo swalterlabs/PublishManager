@@ -54,8 +54,8 @@ try {
 
     $config = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Json -ErrorAction Stop
     $profile = $config.profiles |
-        Where-Object { $_.project -eq "PublishManager.Avalonia" } |
-        Select-Object -First 1
+    Where-Object { $_.project -eq "PublishManager.Avalonia" } |
+    Select-Object -First 1
     if (!$profile -or $Runtime -notin $profile.runtimes) {
         throw "Runtime '$Runtime' is not configured for PublishManager.Avalonia."
     }
@@ -65,7 +65,7 @@ try {
 
     $appsDirectory = [System.IO.Path]::GetFullPath($config.appsDirectory)
     $applicationPath = Join-Path `
-        (Join-Path (Join-Path $appsDirectory $profile.project) $Runtime) `
+    (Join-Path (Join-Path $appsDirectory $profile.project) $Runtime) `
         "$($profile.project).exe"
 
     try {
@@ -123,5 +123,3 @@ catch {
     Read-Host "Press Enter to close this window"
     exit 1
 }
-
-Read-Host "Update complete. Press Enter to close this window"

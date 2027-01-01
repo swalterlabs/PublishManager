@@ -145,6 +145,7 @@
                                          IsReadOnly="True"
                                          FontFamily="Cascadia Mono,Consolas,monospace"
                                          WordWrap="True"
+                                         TextChanged="LogOutputOnTextChanged"
                                          ShowLineNumbers="True" />
             </Grid>
         </Panel>

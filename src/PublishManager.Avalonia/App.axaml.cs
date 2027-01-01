@@ -11,7 +11,7 @@ public class App : ApplicationWithSplash
 {
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
-    protected override bool ResizeWithBorder400 => false;
+    protected override bool ResizeWithBorder400 => true;
 
     protected override void PreMainWindowCreation()
     {

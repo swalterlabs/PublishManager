@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using AvaloniaEdit;
 using AvaloniaEdit.TextMate;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Windowing;
@@ -234,5 +236,24 @@ public partial class MainWindow : FAAppWindow
         {
             viewModel.SetAllSelected(isSelected);
         }
+    }
+
+    private void LogOutputOnTextChanged(object? sender, EventArgs e)
+    {
+        if (sender == null)
+        {
+            return;
+        }
+
+        var editor = (TextEditor)sender;
+
+        Dispatcher.UIThread.Post(() =>
+                                 {
+                                     var lineCount = editor.Document?.LineCount ?? 0;
+                                     if (lineCount > 0)
+                                     {
+                                         editor.ScrollToLine(lineCount);
+                                     }
+                                 }, DispatcherPriority.Background);
     }
 }
